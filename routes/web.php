@@ -1,25 +1,42 @@
-﻿<?php
+<?php
 
-use App\Http\Controllers\AuthController;
-use App\Http\Controllers\JurusanController;
-use App\Http\Controllers\PublicController;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
+use App\Http\Controllers\JurusanController;
 
-// === HALAMAN PUBLIK (BISA DIAKSES TANPA LOGIN) ===
-Route::view('/', 'dashboard')->name('dashboard');
-Route::get('/data-guru', [PublicController::class, 'guru'])->name('public.guru');
-Route::get('/profil', [PublicController::class, 'about'])->name('public.about');
+Route::get('/', [JurusanController::class, 'index'])->name('dashboard');
+Route::get('/guru', [JurusanController::class, 'guru'])->name('guru.index');
+Route::get('/guru/{id}', function ($id) {
+    return redirect()->route('guru.index');
+})->whereNumber('id');
+Route::post('/guru', [JurusanController::class, 'storeGuru'])->name('guru.store');
+Route::put('/guru/{id}', [JurusanController::class, 'updateGuru'])->whereNumber('id')->name('guru.update');
+Route::get('/about', [JurusanController::class, 'about'])->name('about');
 
-// === AUTENTIKASI ADMIN ===
-Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
-Route::post('/login', [AuthController::class, 'login'])->name('login.post');
-Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
+Route::get('/login', function (Request $request) {
+    if ($request->session()->get('is_admin')) {
+        return redirect()->route('guru.index');
+    }
+    return view('auth.login');
+})->name('login');
 
-// === HALAMAN ADMIN (WAJIB LOGIN) ===
-Route::middleware('auth')->prefix('admin')->name('admin.')->group(function () {
-    // Dashboard Admin -> menampilkan dashboard
-    Route::view('/dashboard', 'dashboard')->name('dashboard');
+Route::post('/login', function (Request $request) {
+    $credentials = $request->validate([
+        'username' => 'required|string',
+        'password' => 'required|string',
+    ]);
 
-    // Kelola Guru (CRUD) -> masuk ke JurusanController (admin.guru.index, admin.guru.store, dll.)
-    Route::resource('guru', JurusanController::class);
-});
+    if ($credentials['username'] === 'admin' && $credentials['password'] === 'admin123') {
+        $request->session()->put('is_admin', true);
+        return redirect()->route('guru.index')->with('success', 'Berhasil login sebagai Admin. Fitur tambah & edit data guru kini aktif.');
+    }
+
+    return back()->withErrors([
+        'username' => 'Username atau password admin tidak sesuai.',
+    ])->withInput();
+})->name('login.post');
+
+Route::post('/logout', function (Request $request) {
+    $request->session()->forget('is_admin');
+    return redirect()->route('guru.index')->with('success', 'Anda telah keluar dari mode Admin.');
+})->name('logout');

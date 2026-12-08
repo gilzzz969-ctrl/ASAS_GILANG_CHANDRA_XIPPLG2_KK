@@ -8,32 +8,14 @@ use App\Models\Mapel;
 
 class JurusanController extends Controller
 {
-   public function index(Request $request)
-{
-    $keyword = $request->cari;
-    $mapelId = $request->mapel;
+    public function index()
+    {
+        $totalGuru = Guru::count();
+        $totalMapel = Mapel::count();
+        $mapels = Mapel::withCount('gurus')->orderBy('id_mapel', 'asc')->get();
 
-    $query = Guru::with('mapel');
-
-    if (!empty($keyword)) {
-        $query->where(function ($q) use ($keyword) {
-            $q->where('nama_guru', 'like', "%{$keyword}%")
-              ->orWhere('nip', 'like', "%{$keyword}%")
-              ->orWhereHas('mapel', function ($m) use ($keyword) {
-                  $m->where('nama_mapel', 'like', "%{$keyword}%");
-              });
-        });
+        return view('dashboard', compact('totalGuru', 'totalMapel', 'mapels'));
     }
-
-    if (!empty($mapelId)) {
-        $query->where('id_mapel', $mapelId);
-    }
-
-    $gurus = $query->get();
-    $mapels = Mapel::all();
-
-    return view('guru', compact('gurus', 'mapels', 'keyword', 'mapelId'));
-}
 
     public function guru(Request $request)
     {
@@ -58,11 +40,19 @@ class JurusanController extends Controller
             ->orderBy('id_guru', 'asc')
             ->get();
 
-        return view('guru', compact('gurus', 'mapels', 'keyword', 'mapelId'));
+        $isAdmin = (bool) $request->session()->get('is_admin', false);
+
+        return view('guru', compact('gurus', 'mapels', 'keyword', 'mapelId', 'isAdmin'));
     }
 
     public function storeGuru(Request $request)
     {
+        if (! $request->session()->get('is_admin')) {
+            return redirect()->route('login')->withErrors([
+                'username' => 'Silakan login sebagai Admin terlebih dahulu untuk menambah data guru.',
+            ]);
+        }
+
         $validated = $request->validate([
             'nip'           => 'required|string|max:30',
             'nama_guru'     => 'required|string|max:120',
@@ -92,6 +82,51 @@ class JurusanController extends Controller
             ->with('success', 'Data guru berhasil ditambahkan ke database db_jurusan.');
     }
 
+    public function updateGuru(Request $request, $id)
+    {
+        if (! $request->session()->get('is_admin')) {
+            return redirect()->route('login')->withErrors([
+                'username' => 'Silakan login sebagai Admin terlebih dahulu untuk mengedit data guru.',
+            ]);
+        }
+
+        $guru = Guru::findOrFail($id);
+
+        $validated = $request->validate([
+            'nip'           => 'required|string|max:30',
+            'nama_guru'     => 'required|string|max:120',
+            'jenis_kelamin' => 'required|in:Laki-laki,Perempuan',
+            'id_mapel'      => 'required|exists:tbl_mapel,id_mapel',
+            'foto_guru'     => 'nullable|image|mimes:jpg,jpeg,png,webp|max:2048',
+        ]);
+
+        $namaFileFoto = $guru->foto_guru;
+
+        if ($request->hasFile('foto_guru')) {
+            if (! empty($guru->foto_guru)) {
+                $fotoLama = public_path('foto_guru/' . $guru->foto_guru);
+                if (file_exists($fotoLama)) {
+                    @unlink($fotoLama);
+                }
+            }
+            $file = $request->file('foto_guru');
+            $namaFileFoto = time() . '_' . preg_replace('/\s+/', '_', strtolower($file->getClientOriginalName()));
+            $file->move(public_path('foto_guru'), $namaFileFoto);
+        }
+
+        $guru->update([
+            'nip'           => $validated['nip'],
+            'nama_guru'     => $validated['nama_guru'],
+            'jenis_kelamin' => $validated['jenis_kelamin'],
+            'id_mapel'      => $validated['id_mapel'],
+            'foto_guru'     => $namaFileFoto,
+        ]);
+
+        return redirect()
+            ->route('guru.index')
+            ->with('success', 'Data guru berhasil diperbarui.');
+    }
+
     public function about()
     {
         $profil = [
@@ -100,7 +135,7 @@ class JurusanController extends Controller
             'sekolah' => 'SMKN 4 Tasikmalaya',
             'email'   => 'gilang.chandra@student.smk.sch.id',
             'github'  => 'github.com/gilzzz969-ctrl',
-            'bio'     => 'Siswa konsentrasi keahlian Pengembangan Perangkat Lunak dan Gim (PPLG) yang fokus pada pengembangan aplikasi web, perancangan basis data relasional, dan desain antarmuka pengguna.',
+            'bio'     => 'Siswa konsentrasi keahlian Pengembangan Perangkat Lunak dan Gim (PPLG) di SMKN 4 Tasikmalaya yang fokus pada pengembangan aplikasi web, perancangan basis data relasional, dan desain antarmuka pengguna.',
         ];
 
         return view('about', compact('profil'));

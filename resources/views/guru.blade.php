@@ -1,6 +1,6 @@
-﻿@extends('layouts.app')
+@extends('layouts.app')
 
-@section('title', 'Data Guru - Jurusan PPLG')
+@section('title', 'Data Guru - PPLG SMKN 4 Tasikmalaya')
 
 @section('content')
 <div class="container my-5">
@@ -27,37 +27,41 @@
         <div>
             <div class="d-flex align-items-center gap-2 mb-1">
                 <h2 class="fw-bold mb-0">Data Guru &amp; Mata Pelajaran</h2>
-                <span class="badge bg-primary-subtle text-primary border border-primary-subtle">INNER JOIN</span>
+                <span class="badge bg-primary-subtle text-primary border border-primary-subtle">SMKN 4 Tasikmalaya</span>
+                @if($isAdmin)
+                    <span class="badge bg-success-subtle text-success border border-success-subtle">Mode Admin</span>
+                @endif
             </div>
             <p class="text-secondary mb-0">Daftar tenaga pendidik produktif jurusan PPLG beserta mata pelajaran yang diampu.</p>
         </div>
 
         <div class="d-flex flex-wrap align-items-center gap-2">
-            <form method="GET" action="{{ route('admin.guru.index') }}" class="d-flex gap-2">
+            <form method="GET" action="{{ route('guru.index') }}" class="d-flex gap-2">
                 @if(!empty($mapelId))
                     <input type="hidden" name="mapel" value="{{ $mapelId }}">
                 @endif
                 <input type="text" name="cari" class="form-control" placeholder="Cari nama / NIP / mapel..." value="{{ $keyword }}">
                 <button type="submit" class="btn btn-primary px-3">Cari</button>
                 @if(!empty($keyword) || !empty($mapelId))
-                    <a href="{{ route('admin.guru.index') }}" class="btn btn-outline-secondary">Reset</a>
+                    <a href="{{ route('guru.index') }}" class="btn btn-outline-secondary">Reset</a>
                 @endif
             </form>
 
-            <button type="button" class="btn btn-primary fw-semibold px-3" data-bs-toggle="modal" data-bs-target="#modalTambahGuru">
-                + Uji Tambah Data
-            </button>
+            @if($isAdmin)
+                <button type="button" class="btn btn-primary fw-semibold px-3" data-bs-toggle="modal" data-bs-target="#modalTambahGuru">
+                    + Uji Tambah Data
+                </button>
+            @endif
         </div>
     </div>
 
-    {{-- Filter chip per mapel --}}
     <div class="d-flex flex-wrap gap-2 mb-4">
-        <a href="{{ route('admin.guru.index', ['cari' => $keyword]) }}"
+        <a href="{{ route('guru.index', ['cari' => $keyword]) }}"
            class="btn btn-sm rounded-pill {{ empty($mapelId) ? 'btn-primary' : 'btn-outline-secondary bg-white' }}">
             Semua Mapel ({{ $gurus->count() }})
         </a>
         @foreach($mapels as $m)
-            <a href="{{ route('admin.guru.index', ['mapel' => $m->id_mapel, 'cari' => $keyword]) }}"
+            <a href="{{ route('guru.index', ['mapel' => $m->id_mapel, 'cari' => $keyword]) }}"
                class="btn btn-sm rounded-pill {{ (string)$mapelId === (string)$m->id_mapel ? 'btn-primary' : 'btn-outline-secondary bg-white' }}">
                 {{ $m->nama_mapel }}
             </a>
@@ -71,10 +75,13 @@
                     <tr>
                         <th width="6%">No</th>
                         <th width="10%">Foto</th>
-                        <th width="18%">NIP</th>
-                        <th width="24%">Nama Guru</th>
-                        <th width="14%">Jenis Kelamin</th>
-                        <th width="28%">Mata Pelajaran yang Diampu</th>
+                        <th width="17%">NIP</th>
+                        <th width="22%">Nama Guru</th>
+                        <th width="13%">Jenis Kelamin</th>
+                        <th width="22%">Mata Pelajaran yang Diampu</th>
+                        @if($isAdmin)
+                            <th width="10%" class="text-end">Aksi</th>
+                        @endif
                     </tr>
                 </thead>
                 <tbody>
@@ -102,10 +109,25 @@
                                     {{ $guru->mapel->nama_mapel ?? '-' }}
                                 </span>
                             </td>
+                            @if($isAdmin)
+                                <td class="text-end">
+                                    <button type="button"
+                                            class="btn btn-sm btn-outline-primary fw-semibold btn-edit-guru"
+                                            data-id="{{ $guru->id_guru }}"
+                                            data-nip="{{ $guru->nip }}"
+                                            data-nama="{{ $guru->nama_guru }}"
+                                            data-jk="{{ $guru->jenis_kelamin }}"
+                                            data-mapel="{{ $guru->id_mapel }}"
+                                            data-bs-toggle="modal"
+                                            data-bs-target="#modalEditGuru">
+                                        Edit
+                                    </button>
+                                </td>
+                            @endif
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="6" class="text-center py-4 text-secondary">
+                            <td colspan="{{ $isAdmin ? 7 : 6 }}" class="text-center py-4 text-secondary">
                                 Data guru tidak ditemukan.
                             </td>
                         </tr>
@@ -116,14 +138,14 @@
     </div>
 </div>
 
-{{-- Modal Uji Tambah Data Guru --}}
+@if($isAdmin)
 <div class="modal fade" id="modalTambahGuru" tabindex="-1" aria-labelledby="modalTambahGuruLabel" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content border-0 shadow">
-            <form method="POST" action="{{ route('admin.guru.store') }}" enctype="multipart/form-data">
+            <form method="POST" action="{{ route('guru.store') }}" enctype="multipart/form-data">
                 @csrf
                 <div class="modal-header">
-                    <h5 class="modal-title fw-bold" id="modalTambahGuruLabel">Uji Tambah Data Guru</h5>
+                    <h5 class="modal-title fw-bold" id="modalTambahGuruLabel">Uji Tambah Data Guru (Admin)</h5>
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                 </div>
                 <div class="modal-body">
@@ -169,13 +191,73 @@
     </div>
 </div>
 
-@if($errors->any())
+<div class="modal fade" id="modalEditGuru" tabindex="-1" aria-labelledby="modalEditGuruLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow">
+            <form id="formEditGuru" method="POST" action="" enctype="multipart/form-data">
+                @csrf
+                @method('PUT')
+                <div class="modal-header">
+                    <h5 class="modal-title fw-bold" id="modalEditGuruLabel">Edit Data Guru (Admin)</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label fw-medium">NIP</label>
+                        <input type="text" id="editNip" name="nip" class="form-control" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-medium">Nama Guru</label>
+                        <input type="text" id="editNama" name="nama_guru" class="form-control" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-medium">Jenis Kelamin</label>
+                        <select id="editJk" name="jenis_kelamin" class="form-select" required>
+                            <option value="Laki-laki">Laki-laki</option>
+                            <option value="Perempuan">Perempuan</option>
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-medium">Mata Pelajaran yang Diampu</label>
+                        <select id="editMapel" name="id_mapel" class="form-select" required>
+                            @foreach($mapels as $mapel)
+                                <option value="{{ $mapel->id_mapel }}">{{ $mapel->nama_mapel }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <div class="mb-0">
+                        <label class="form-label fw-medium">Ganti Foto Guru (Opsional)</label>
+                        <input type="file" name="foto_guru" class="form-control" accept="image/*">
+                        <div class="form-text">Kosongkan jika tidak ingin mengganti foto saat ini.</div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Batal</button>
+                    <button type="submit" class="btn btn-primary fw-semibold">Update Data</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
 <script>
     document.addEventListener('DOMContentLoaded', function () {
-        const modalEl = document.getElementById('modalTambahGuru');
-        if (modalEl && typeof bootstrap !== 'undefined') {
-            new bootstrap.Modal(modalEl).show();
-        }
+        const formEdit = document.getElementById('formEditGuru');
+        const inputNip = document.getElementById('editNip');
+        const inputNama = document.getElementById('editNama');
+        const selectJk = document.getElementById('editJk');
+        const selectMapel = document.getElementById('editMapel');
+
+        document.querySelectorAll('.btn-edit-guru').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+                const id = this.getAttribute('data-id');
+                formEdit.action = "{{ url('/guru') }}/" + id;
+                inputNip.value = this.getAttribute('data-nip') || '';
+                inputNama.value = this.getAttribute('data-nama') || '';
+                selectJk.value = this.getAttribute('data-jk') || 'Laki-laki';
+                selectMapel.value = this.getAttribute('data-mapel') || '';
+            });
+        });
     });
 </script>
 @endif
