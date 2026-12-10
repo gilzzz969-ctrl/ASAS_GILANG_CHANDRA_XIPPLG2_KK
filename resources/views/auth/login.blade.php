@@ -11,7 +11,7 @@
                     Akses Pengelola • SMKN 4 Tasikmalaya
                 </span>
                 <h3 class="fw-bold mb-1">Login Admin</h3>
-                <p class="text-secondary small mb-4">Masuk untuk mengaktifkan fitur tambah data guru &amp; mata pelajaran.</p>
+                <p class="text-secondary small mb-4">Masuk untuk mengaktifkan fitur tambah data guru  mata pelajaran.</p>
 
                 @if($errors->any())
                     <div class="alert alert-danger small">
